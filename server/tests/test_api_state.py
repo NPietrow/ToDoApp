@@ -18,6 +18,20 @@ def test_settings_patch_unknown_key_is_422(client):
     assert client.get("/api/state").json()["settings"]["text_size"] == "medium"
 
 
+def test_settings_patch_saves_and_clears_tidied_at(client):
+    r = client.patch("/api/settings", json={"tidied_at": "2026-12-07T14:00:00Z"})
+    assert r.status_code == 200
+    assert r.json()["tidied_at"].startswith("2026-12-07T14:00:00")
+    assert client.get("/api/state").json()["settings"]["tidied_at"].startswith("2026-12-07T14:00:00")
+    r = client.patch("/api/settings", json={"tidied_at": None})
+    assert r.json()["tidied_at"] is None
+
+
+def test_settings_patch_rejects_a_bad_tidied_at(client):
+    r = client.patch("/api/settings", json={"tidied_at": "not a time"})
+    assert r.status_code == 422
+
+
 def test_settings_patch_switches_data_dir(client, tmp_path):
     new = tmp_path / "elsewhere"
     r = client.patch("/api/settings", json={"data_dir": str(new)})

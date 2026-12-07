@@ -117,3 +117,20 @@ async def test_stream_after_close_ends_at_once(app_and_ctx):
         assert s.task.exception() is None
     finally:
         await s.close()
+
+
+def test_settings_patch_publishes_a_change(client):
+    ctx = client.app.state.ctx
+    published = []
+    ctx.bus.publish = lambda: published.append(1)
+    r = client.patch("/api/settings", json={"tidied_at": "2026-12-07T10:00:00Z"})
+    assert r.status_code == 200
+    assert published == [1]
+
+
+def test_rejected_settings_patch_publishes_nothing(client):
+    ctx = client.app.state.ctx
+    published = []
+    ctx.bus.publish = lambda: published.append(1)
+    assert client.patch("/api/settings", json={"nonsense": 1}).status_code == 422
+    assert published == []

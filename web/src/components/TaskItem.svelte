@@ -14,7 +14,7 @@
   import { ui } from '../lib/ui.svelte'
   import PinIcon from './PinIcon.svelte'
 
-  let { task }: { task: Task } = $props()
+  let { task, compact = false }: { task: Task; compact?: boolean } = $props()
 
   const tick = tickBox(() => task)
   const done = $derived(tick.done)
@@ -74,7 +74,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (the card is the keyboard target for Enter, Delete and the menu) -->
-<div class="t" class:pin={pinned} class:done class:picking={ui.picking} class:picked={ui.picking && pinned && !done}
+<div class="t" class:pin={pinned && !compact} class:done class:compact class:picking={ui.picking} class:picked={ui.picking && pinned && !done}
   data-task-id={task.id} draggable={!ui.picking} ondragstart={dragStart} ondragend={() => setTimeout(() => (dragged = false))} onpointerdown={() => (dragged = false)}
   {onclick} role="group" tabindex="0" {onkeydown}
   oncontextmenu={(e) => {
@@ -87,17 +87,19 @@
   ></button>
   <span class="body">
     <span class="title">{task.title}</span>
-    {#if task.due_date}<DueChip due={task.due_date} done={task.status === 'done'} />{/if}
-    {#if task.status === 'blocked'}<span class="chip blk">Blocked</span>{/if}
-    {#if task.description}<span class="desc" role="img" aria-label="has description">≡</span>{/if}
+    {#if !compact}
+      {#if task.due_date}<DueChip due={task.due_date} done={task.status === 'done'} />{/if}
+      {#if task.status === 'blocked'}<span class="chip blk">Blocked</span>{/if}
+      {#if task.description}<span class="desc" role="img" aria-label="has description">≡</span>{/if}
+    {/if}
   </span>
-  <button type="button" class="pin-btn" class:on={pinned} draggable="false"
+  {#if !compact}<button type="button" class="pin-btn" class:on={pinned} draggable="false"
     aria-label={pinned ? 'Remove from today' : 'Add to today'}
     onclick={(e) => {
       e.stopPropagation()
       togglePin()
     }}
-  ><PinIcon filled={pinned} /></button>
+  ><PinIcon filled={pinned} /></button>{/if}
 </div>
 
 <style>
@@ -205,6 +207,33 @@
     color: var(--blocked-fg);
     background: var(--blocked-bg);
     font-weight: 700;
+  }
+  /* Folded done tasks: one faint struck-through line, no card. Instant, no transition. */
+  .compact {
+    gap: 7px;
+    align-items: center;
+    padding: 2px 9px;
+    background: none;
+    box-shadow: none;
+    font-size: 0.85em;
+    line-height: 1.3;
+  }
+  .compact:hover {
+    box-shadow: none;
+    background: rgba(255, 255, 255, 0.45);
+  }
+  .compact .bx {
+    width: 11px;
+    height: 11px;
+    margin: 0;
+    border-width: 1.5px;
+    border-radius: 3px;
+  }
+  .compact .body {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .desc {
     margin-left: 4px;

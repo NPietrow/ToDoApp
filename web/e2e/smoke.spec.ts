@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { test, expect, type APIRequestContext } from "@playwright/test";
+import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 
 const ORIGIN = "http://127.0.0.1:8799";
 const HEADERS = { Origin: ORIGIN };
@@ -19,6 +19,9 @@ test.beforeEach(async ({ request }) => {
       expect(r.ok()).toBeTruthy();
     }
   }
+  // The tidy time is a shared setting too, so clear it for a clean start.
+  const s = await request.patch("/api/settings", { headers: HEADERS, data: { tidied_at: null } });
+  expect(s.ok()).toBeTruthy();
 });
 
 async function makeProject(request: APIRequestContext, name: string): Promise<Project> {
@@ -176,4 +179,55 @@ test("grid pin shows on Today", async ({ page, request }) => {
   await expect(card.getByRole("button", { name: "Remove from today" })).toBeAttached();
   await page.getByRole("button", { name: "Today", exact: true }).click();
   await expect(page.locator("ul[aria-label='Today'] [data-task-id]").filter({ hasText: "Pin me" })).toBeVisible();
+});
+
+// Resolves when the server has accepted a tick (the done endpoint), not just the optimistic UI.
+const waitForDone = (page: Page) =>
+  page.waitForResponse((r) => r.request().method() === "POST" && /\/api\/tasks\/[^/]+\/done$/.test(r.url()) && r.ok());
+
+test("tidy folds done tasks, and a later tick stays in place", async ({ page, request }) => {
+  const p = await makeProject(request, "Tidy Project");
+  for (const title of ["Tidy alpha", "Tidy bravo", "Tidy charlie"]) await makeTask(request, title, p.id, "quick");
+  await page.goto("/");
+
+  // Wait for each tick to land so completed_at is stamped before tidied_at.
+  for (const title of ["Tidy alpha", "Tidy bravo"]) {
+    const box = page.getByRole("checkbox", { name: title });
+    await Promise.all([waitForDone(page), box.click()]);
+    await expect(box).toHaveAttribute("aria-checked", "true");
+  }
+  // The server stores completion times to the second, and only tasks completed in an earlier
+  // second than the Tidy fold. Let the clock pass the next whole second, as a real user would.
+  await page.waitForTimeout(1100);
+  await page.getByRole("button", { name: "Tidy", exact: true }).click();
+
+  const fold = page.getByRole("button", { name: "2 done" });
+  const fullCards = page.locator("[data-task-id]:not(.compact)");
+  await expect(fold).toBeVisible();
+  await expect(fullCards).toHaveCount(1);
+  await expect(fullCards.first()).toContainText("Tidy charlie");
+
+  // A task ticked after the Tidy stays in place as a full card.
+  const charlie = page.getByRole("checkbox", { name: "Tidy charlie" });
+  await Promise.all([waitForDone(page), charlie.click()]);
+  await expect(charlie).toHaveAttribute("aria-checked", "true");
+  await expect(fullCards).toHaveCount(1);
+  await expect(fullCards.first()).toContainText("Tidy charlie");
+
+  await page.reload();
+  await expect(page.getByRole("button", { name: "2 done" })).toBeVisible();
+  await expect(fullCards).toHaveCount(1);
+  await expect(fullCards.first()).toContainText("Tidy charlie");
+  await expect(page.getByRole("checkbox", { name: "Tidy charlie" })).toHaveAttribute("aria-checked", "true");
+
+  await page.getByRole("button", { name: "2 done" }).click();
+  await expect(page.getByText("Tidy alpha")).toBeVisible();
+  await expect(page.getByText("Tidy bravo")).toBeVisible();
+
+  // Un-ticking a folded task brings it back as a live card, above the fold.
+  const alpha = page.getByRole("checkbox", { name: "Tidy alpha" });
+  await alpha.click();
+  await expect(page.getByRole("button", { name: "1 done" })).toBeVisible();
+  await expect(fullCards.filter({ hasText: "Tidy alpha" })).toHaveCount(1);
+  await expect(fullCards).toHaveCount(2);
 });

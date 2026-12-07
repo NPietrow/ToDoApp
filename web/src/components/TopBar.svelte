@@ -6,6 +6,7 @@
   import { collapseAll, expandAll } from '../lib/collapse'
   import { endPicking, startPicking } from '../lib/picking'
   import { app, unsortedTasks } from '../lib/state.svelte'
+  import { tidyNow } from '../lib/tidy'
   import { showToast } from '../lib/toast.svelte'
   import { ui, type Modal, type View } from '../lib/ui.svelte'
 
@@ -56,6 +57,8 @@
   async function toggleShowCompleted() {
     const value = !app.settings.show_completed
     app.settings.show_completed = value
+    // Turning it off brings the fold lines back, closed.
+    ui.openFolds = []
     try {
       await patchSettings({ show_completed: value })
     } catch {
@@ -105,6 +108,9 @@
               .map((p) => p.id),
           )}
         >Collapse all</button
+      >
+      <button type="button" class="btn" title="Fold today's done tasks to the bottom of each cell"
+        onclick={() => void tidyNow()}>Tidy</button
       >
       <button
         type="button"

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Mapping
+from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
@@ -33,6 +34,8 @@ class AppSettings(BaseModel):
     )
     show_completed: bool = False
     start_at_login: bool = False
+    # When the Grid was last tidied (done tasks folded away); None until the first tidy.
+    tidied_at: datetime | None = None
 
 
 class RuntimeOptions(BaseModel):
