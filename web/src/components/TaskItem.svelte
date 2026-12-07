@@ -74,7 +74,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (the card is the keyboard target for Enter, Delete and the menu) -->
-<div class="t" class:pin={pinned} class:done class:compact class:picking={ui.picking} class:picked={ui.picking && pinned && !done}
+<div class="t" class:pin={pinned && !compact} class:done class:compact class:picking={ui.picking} class:picked={ui.picking && pinned && !done}
   data-task-id={task.id} draggable={!ui.picking} ondragstart={dragStart} ondragend={() => setTimeout(() => (dragged = false))} onpointerdown={() => (dragged = false)}
   {onclick} role="group" tabindex="0" {onkeydown}
   oncontextmenu={(e) => {
