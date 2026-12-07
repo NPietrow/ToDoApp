@@ -6,6 +6,7 @@
   import { dropIndex } from '../lib/dnd'
   import { colourOf } from '../lib/palette'
   import { app, refresh } from '../lib/state.svelte'
+  import { cellKey, splitCell, toggleFold } from '../lib/tidy'
   import { showToast } from '../lib/toast.svelte'
   import type { TaskType } from '../lib/types'
   import { ui } from '../lib/ui.svelte'
@@ -25,6 +26,11 @@
       )
       .sort((a, b) => a.order - b.order),
   )
+
+  // Done tasks ticked up to today's tidy fold into one line at the bottom of the cell.
+  const { inPlace, folded } = $derived(splitCell(tasks, app.settings.tidied_at, app.today))
+  const key = $derived(cellKey(projectId, taskType))
+  const open = $derived(ui.openFolds.includes(key))
 
   // Drop target. `depth` counts dragenter minus dragleave so child elements don't flicker
   // the outline off.
@@ -55,7 +61,7 @@
       .sort((a, b) => a.order - b.order)
       .map((t) => t.id)
     const cards = [...cellEl.querySelectorAll<HTMLElement>('[data-task-id]')]
-      .filter((c) => c.dataset.taskId !== task.id)
+      .filter((c) => !c.closest('.fold-group') && c.dataset.taskId !== task.id)
       .map((c) => {
         const r = c.getBoundingClientRect()
         return { id: c.dataset.taskId!, mid: (r.top + r.bottom) / 2 }
@@ -83,9 +89,29 @@
 <div class="cell" class:over={depth > 0} role="gridcell" bind:this={cellEl}
   ondragover={onDragOver} ondragenter={onDragEnter} ondragleave={onDragLeave} ondrop={onDrop}
   style:background={colours.tint} style:--accent={colours.accent}>
-  {#each tasks as task (task.id)}
+  {#each inPlace as task (task.id)}
     <TaskItem {task} />
   {/each}
+  {#if folded.length > 0}
+    <div class="fold-group">
+      {#if app.settings.show_completed}
+        {#each folded as task (task.id)}
+          <TaskItem {task} compact />
+        {/each}
+      {:else}
+        <button type="button" class="fold-line" aria-expanded={open} onclick={() => toggleFold(key)}>
+          <span class="fold-tick" aria-hidden="true"></span>
+          <span>{folded.length} done</span>
+          <span aria-hidden="true">{open ? '▾' : '▸'}</span>
+        </button>
+        {#if open}
+          {#each folded as task (task.id)}
+            <TaskItem {task} compact />
+          {/each}
+        {/if}
+      {/if}
+    </div>
+  {/if}
   <!-- Hidden, not removed, while picking, so half-typed text survives. -->
   <div class="add-slot" hidden={ui.picking}><AddLine {projectId} {taskType} /></div>
 </div>
@@ -106,6 +132,40 @@
   }
   .add-slot[hidden] {
     display: none;
+  }
+  .fold-group {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+  /* Quiet by design: small muted text, a small filled tick in the project accent. */
+  .fold-line {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 2px 9px;
+    border: 0;
+    background: none;
+    color: #8a8a8a;
+    font: inherit;
+    font-size: 0.82em;
+    text-align: left;
+    cursor: pointer;
+  }
+  .fold-line:hover {
+    color: var(--text);
+  }
+  .fold-line:focus-visible {
+    outline: 2px solid var(--accent, #9a9a9a);
+    outline-offset: 1px;
+  }
+  .fold-tick {
+    box-sizing: border-box;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background: var(--accent, #9a9a9a);
   }
   .over {
     outline: 2px dashed var(--accent, #9a9a9a);
