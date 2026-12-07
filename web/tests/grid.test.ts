@@ -540,6 +540,30 @@ describe('Tidy', () => {
     expect(card('o1')).not.toHaveClass('compact')
   })
 
+  test('turning Show completed on then off brings an open fold back closed', async () => {
+    seed()
+    vi.spyOn(api, 'patchSettings').mockResolvedValue(app.settings)
+    render(Grid)
+    render(TopBar)
+    const fold = screen.getByRole('button', { name: /2 done/ })
+    await fireEvent.click(fold)
+    expect(fold).toHaveAttribute('aria-expanded', 'true')
+    const toggle = screen.getByRole('button', { name: 'Show completed' })
+    await fireEvent.click(toggle)
+    await fireEvent.click(toggle)
+    expect(app.settings.show_completed).toBe(false)
+    expect(screen.getByRole('button', { name: /2 done/ })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  test('a pinned folded task is not bold in its compact card', () => {
+    app.tasks = [{ ...done('d1', 0, 10), planned_for: app.today }, makeTask({ id: 'o1', title: 'o1', order: 1 })]
+    app.settings.tidied_at = TIDIED
+    app.settings.show_completed = true
+    render(Grid)
+    expect(card('d1')).toHaveClass('compact')
+    expect(card('d1')).not.toHaveClass('pin')
+  })
+
   test('the Tidy button sits before Show completed and calls patchSettings with tidied_at', async () => {
     const patch = vi.spyOn(api, 'patchSettings').mockResolvedValue(app.settings)
     render(TopBar)

@@ -57,6 +57,8 @@
   async function toggleShowCompleted() {
     const value = !app.settings.show_completed
     app.settings.show_completed = value
+    // Turning it off brings the fold lines back, closed.
+    ui.openFolds = []
     try {
       await patchSettings({ show_completed: value })
     } catch {
