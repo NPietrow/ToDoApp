@@ -8,11 +8,15 @@ import { ui } from './ui.svelte'
 
 export const cellKey = (projectId: string, taskType: TaskType): string => `${projectId}:${taskType}`
 
-/** A done task folds if it was completed at or before today's tidy. Older tidies fold nothing. */
+/**
+ * A done task folds if it was completed in a whole second strictly before today's tidy second.
+ * The server stores completion times to the second, so anything ticked in the tidy's own second
+ * stays in place: that errs towards nothing moving unasked. Older tidies fold nothing.
+ */
 export function isFolded(t: Task, tidiedAt: string | null, today: string): boolean {
   if (t.status !== 'done' || !t.completed_at || !tidiedAt) return false
   if (localDateOf(tidiedAt) !== today) return false
-  return Date.parse(t.completed_at) <= Date.parse(tidiedAt)
+  return Math.floor(Date.parse(t.completed_at) / 1000) < Math.floor(Date.parse(tidiedAt) / 1000)
 }
 
 /** Splits an already filtered and ordered cell into what stays in place and what folds. */

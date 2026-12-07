@@ -23,11 +23,15 @@ afterEach(() => {
   clearToast()
 })
 
-test('done at or before the tidy folds; after it stays in place', () => {
+test('done in a second before the tidy folds; its own second and later stay in place', () => {
   expect(isFolded(done('a', at(13, 59, 59, 999)), TIDY, TODAY)).toBe(true)
-  // Same instant, written with a +00:00 offset instead of Z.
-  expect(isFolded(done('b', TIDY.replace('.000Z', '+00:00')), TIDY, TODAY)).toBe(true)
-  expect(isFolded(done('c', at(14, 0, 0, 1)), TIDY, TODAY)).toBe(false)
+  // One second before, written with a +00:00 offset instead of Z.
+  expect(isFolded(done('b', at(13, 59, 59).replace('.000Z', '+00:00')), TIDY, TODAY)).toBe(true)
+  // Ticked in the same second as the tidy: the same instant, and a later millisecond.
+  expect(isFolded(done('c', TIDY), TIDY, TODAY)).toBe(false)
+  expect(isFolded(done('d', at(14, 0, 0, 1)), TIDY, TODAY)).toBe(false)
+  // Just after, in a later second.
+  expect(isFolded(done('e', at(14, 0, 1)), TIDY, TODAY)).toBe(false)
 })
 test('open tasks never fold', () => expect(isFolded(open('a'), TIDY, TODAY)).toBe(false))
 test('no tidy, or a tidy from an earlier day, folds nothing', () => {
