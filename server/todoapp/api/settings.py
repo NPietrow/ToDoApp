@@ -53,4 +53,5 @@ def patch_settings(request: Request, patch: dict) -> dict:
         ctx.overrides = overrides
         ctx.settings = new
         ctx.save_settings()
+        ctx.bus.publish()
         return ctx.settings.model_dump(mode="json")
