@@ -73,6 +73,8 @@ export interface Settings {
   collapsed_rows: RowKey[]
   show_completed: boolean
   start_at_login: boolean
+  /** When Tidy was last pressed (ISO), or null. */
+  tidied_at: string | null
 }
 
 export interface FileProblem {

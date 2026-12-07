@@ -16,4 +16,6 @@ export const ui: {
   openTaskId: string | null
   modal: Modal | null
   contextMenu: ContextMenu | null
-} = $state({ view: 'grid', picking: false, openTaskId: null, modal: null, contextMenu: null })
+  /** Grid cells whose "done" line is open, as `${projectId}:${taskType}`. In memory only. */
+  openFolds: string[]
+} = $state({ view: 'grid', picking: false, openTaskId: null, modal: null, contextMenu: null, openFolds: [] })

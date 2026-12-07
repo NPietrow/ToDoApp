@@ -18,6 +18,7 @@ const EMPTY_STATE: AppState = {
     collapsed_rows: [],
     show_completed: false,
     start_at_login: false,
+    tidied_at: null,
   },
   windows_app: false,
 }
