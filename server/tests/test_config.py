@@ -94,6 +94,13 @@ def test_one_bad_field_falls_back_alone(tmp_path):
     assert json.loads(p.read_text())["port"] == "eighty"  # never rewritten here
 
 
+def test_bad_tidied_at_in_file_falls_back_to_none(tmp_path):
+    p = tmp_path / "settings.json"
+    p.write_text(json.dumps({"tidied_at": "nonsense", "text_size": "large"}))
+    s = load_settings(p, env={})
+    assert s.tidied_at is None and s.text_size == "large"
+
+
 def test_non_object_file_gives_defaults(tmp_path):
     p = tmp_path / "settings.json"
     p.write_text("[1, 2]")
