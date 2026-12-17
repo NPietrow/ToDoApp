@@ -125,10 +125,20 @@ describe('selection', () => {
     expect(s).toEqual({ ids: ['b'], anchor: 'b' })
     expect(clickBox(s, visible, 'b', false)).toEqual({ ids: [], anchor: 'b' })
   })
-  test('shift-click selects the range in visible order', () => {
+  test('shift-click over an unselected row selects the range and moves the anchor', () => {
     const s = clickBox({ ids: ['d'], anchor: 'd' }, visible, 'b', true)
     expect(new Set(s.ids)).toEqual(new Set(['b', 'c', 'd']))
-    expect(s.anchor).toBe('d')
+    expect(s.anchor).toBe('b')
+  })
+  test('shift-click on a selected row clears the range and moves the anchor', () => {
+    const s = clickBox({ ids: ['a', 'b', 'c', 'd'], anchor: 'a' }, visible, 'c', true)
+    expect(s.ids).toEqual(['d'])
+    expect(s.anchor).toBe('c')
+  })
+  test('shift-click from an unticked anchor clears the range', () => {
+    const s = clickBox({ ids: ['b', 'c'], anchor: 'a' }, visible, 'c', true)
+    expect(s.ids).toEqual([])
+    expect(s.anchor).toBe('c')
   })
   test('shift-click with no anchor acts as a plain click', () => {
     expect(clickBox({ ids: [], anchor: null }, visible, 'c', true)).toEqual({ ids: ['c'], anchor: 'c' })

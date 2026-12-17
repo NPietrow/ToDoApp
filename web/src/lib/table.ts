@@ -117,16 +117,23 @@ export interface Selection {
   anchor: string | null
 }
 
-/** Click a row's box. Shift selects from the anchor to this row, in visible order. */
+/**
+ * Click a row's box. Shift with a visible anchor gives every row from the anchor to this one
+ * (in visible order) the state a plain click on this box would give it: cleared if this box
+ * is selected, selected if not. Either way the anchor moves to the clicked row.
+ */
 export function clickBox(sel: Selection, visible: string[], id: string, shift: boolean): Selection {
+  const selected = sel.ids.includes(id)
   const from = sel.anchor === null ? -1 : visible.indexOf(sel.anchor)
   const to = visible.indexOf(id)
   if (shift && from !== -1 && to !== -1) {
-    const [lo, hi] = from < to ? [from, to] : [to, from]
-    const range = visible.slice(lo, hi + 1)
-    return { ids: [...sel.ids, ...range.filter((r) => !sel.ids.includes(r))], anchor: sel.anchor }
+    const range = visible.slice(Math.min(from, to), Math.max(from, to) + 1)
+    const ids = selected
+      ? sel.ids.filter((i) => !range.includes(i))
+      : [...sel.ids, ...range.filter((r) => !sel.ids.includes(r))]
+    return { ids, anchor: id }
   }
-  const ids = sel.ids.includes(id) ? sel.ids.filter((i) => i !== id) : [...sel.ids, id]
+  const ids = selected ? sel.ids.filter((i) => i !== id) : [...sel.ids, id]
   return { ids, anchor: id }
 }
 
