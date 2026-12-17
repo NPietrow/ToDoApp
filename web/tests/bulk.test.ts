@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import * as api from '../src/lib/api'
 import { planDelete, planDone, planDue, planStatus, planToday, runPlan } from '../src/lib/bulk'
 import * as state from '../src/lib/state.svelte'
+import * as today from '../src/lib/today'
 import { clearToast, toast } from '../src/lib/toast.svelte'
 import { makeTask, TODAY } from './fixtures'
 
@@ -86,6 +87,58 @@ describe('plans', () => {
     const p = planDone([t('a', { status: 'done' }), t('b', { status: 'done' })])
     expect(p.changed).toBe(0)
     expect(p.message).toBe('Nothing to change: all 2 tasks are already done')
+  })
+})
+
+describe('nothing-to-change messages', () => {
+  test('planDue counts every task, done or not', () => {
+    expect(planDue([t('a', { due_date: '2026-12-01' }), t('b', { due_date: '2026-12-01', status: 'done' })], '2026-12-01').message).toBe(
+      'Nothing to change: 2 tasks already due then',
+    )
+    expect(planDue([t('a')], null).message).toBe('Nothing to change: 1 task already have no due date')
+  })
+  test('planStatus counts only open tasks and mentions skipped done ones', () => {
+    const open = [t('a', { status: 'blocked' }), t('b', { status: 'blocked' })]
+    expect(planStatus(open, 'blocked').message).toBe('Nothing to change: 2 tasks already have that status')
+    expect(planStatus([...open, t('c', { status: 'done' })], 'blocked').message).toBe(
+      'Nothing to change: 2 tasks already have that status, 1 done task skipped',
+    )
+    expect(planStatus([t('c', { status: 'done' }), t('d', { status: 'done' })], 'blocked').message).toBe(
+      'Nothing to change: 2 tasks already done',
+    )
+  })
+  test('planToday counts only open tasks and mentions skipped done ones', () => {
+    const open = [t('a', { planned_for: TODAY }), t('b', { planned_for: TODAY })]
+    expect(planToday(open, TODAY).message).toBe('Nothing to change: 2 tasks already on today')
+    expect(planToday([...open, t('c', { status: 'done' }), t('d', { status: 'done' })], TODAY).message).toBe(
+      'Nothing to change: 2 tasks already on today, 2 done tasks skipped',
+    )
+    expect(planToday([t('c', { status: 'done' })], TODAY).message).toBe('Nothing to change: 1 task already done')
+  })
+})
+
+describe('planToday write order', () => {
+  test('run and undo go through todayWrites, after any earlier pin', async () => {
+    const order: string[] = []
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    void today.todayWrites(async () => {
+      await gate
+      order.push('star')
+    })
+    vi.mocked(api.bulkUpdate).mockImplementation(async () => {
+      order.push('bulk')
+      return []
+    })
+    const p = planToday([t('a')], TODAY)
+    const run = p.run()
+    await Promise.resolve()
+    expect(api.bulkUpdate).not.toHaveBeenCalled()
+    release()
+    await run
+    expect(order).toEqual(['star', 'bulk'])
+    await p.undo()
+    expect(api.bulkUpdate).toHaveBeenCalledTimes(2)
   })
 })
 

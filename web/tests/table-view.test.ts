@@ -208,6 +208,15 @@ describe('Table view', () => {
     expect(done).toHaveBeenLastCalledWith(['a'], false)
   })
 
+  test('after a bulk action focus moves to the header select box', async () => {
+    vi.spyOn(api, 'bulkDone').mockResolvedValue([])
+    await renderApp()
+    await user.click(box('Alpha'))
+    await user.click(within(bar()).getByRole('button', { name: 'Mark done' }))
+    await waitFor(() => expect(table.selection.ids).toEqual([]))
+    await waitFor(() => expect(headerBox()).toHaveFocus())
+  })
+
   test('Delete calls bulkDelete, and Undo restores', async () => {
     const del = vi.spyOn(api, 'bulkDelete').mockResolvedValue(undefined)
     const restore = vi.spyOn(api, 'bulkRestore').mockResolvedValue([])
@@ -375,6 +384,42 @@ describe('Table view', () => {
       await user.dblClick(rowOf('Bravo').querySelector<HTMLElement>('.c-project')!)
       await user.selectOptions(screen.getByRole('combobox', { name: 'Project of "Bravo"' }), '')
       expect(patch).toHaveBeenLastCalledWith('b', { project_id: null })
+    })
+
+    test('the Project list puts Unsorted last', async () => {
+      await renderApp()
+      await user.dblClick(rowOf('Bravo').querySelector<HTMLElement>('.c-project')!)
+      const sel = screen.getByRole('combobox', { name: 'Project of "Bravo"' })
+      expect(within(sel).getAllByRole('option').map((o) => o.textContent)).toEqual([
+        'Twin Pilot', 'Data Platform', 'Unsorted',
+      ])
+    })
+
+    test('double-clicking a select cell opens its list', async () => {
+      const picker = vi.fn()
+      const original = HTMLSelectElement.prototype.showPicker
+      HTMLSelectElement.prototype.showPicker = picker
+      try {
+        await renderApp()
+        for (const col of ['.c-project', '.c-type', '.c-status']) {
+          picker.mockClear()
+          await user.dblClick(rowOf('Bravo').querySelector<HTMLElement>(col)!)
+          expect(picker).toHaveBeenCalledTimes(1)
+          await user.keyboard('{Escape}')
+        }
+      } finally {
+        HTMLSelectElement.prototype.showPicker = original
+      }
+    })
+
+    test('a half-typed title saves when you click a view tab', async () => {
+      const patch = vi.spyOn(api, 'patchTask').mockResolvedValue(makeTask({ id: 'b', title: 'Half typed' }))
+      await renderApp()
+      await user.dblClick(titleCell('Bravo'))
+      await user.keyboard('Half typed')
+      await user.click(screen.getByRole('button', { name: 'Grid' }))
+      expect(patch).toHaveBeenCalledWith('b', { title: 'Half typed' })
+      expect(ui.view).toBe('grid')
     })
 
     test('the Task type select saves', async () => {

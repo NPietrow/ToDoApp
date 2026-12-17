@@ -2,6 +2,7 @@
 // builds the exact inverse for Undo; runPlan runs it and reports through a toast.
 import { bulkDelete, bulkDone, bulkRestore, bulkUpdate } from './api'
 import { refresh } from './state.svelte'
+import { todayWrites } from './today'
 import { showToast } from './toast.svelte'
 import type { Status, Task, TaskChanges } from './types'
 
@@ -18,6 +19,7 @@ export interface BulkPlan {
 
 const tasksOf = (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'}`
 const ids = (ts: Task[]) => ts.map((t) => t.id)
+const skippedNote = (n: number) => (n > 0 ? `, ${n} done ${n === 1 ? 'task' : 'tasks'} skipped` : '')
 
 /** Update the same field on each task, with undo putting each old value back. */
 function updatePlan<K extends keyof TaskChanges>(
@@ -50,9 +52,10 @@ export function planStatus(tasks: Task[], status: Exclude<Status, 'done'>): Bulk
   const changed = open.filter((t) => t.status !== status)
   const message =
     changed.length === 0
-      ? `Nothing to change: ${tasksOf(tasks.length)} already ${skipped === tasks.length ? 'done' : 'have that status'}`
-      : `Set status on ${tasksOf(changed.length)}` +
-        (skipped > 0 ? `, ${skipped} done ${skipped === 1 ? 'task' : 'tasks'} skipped` : '')
+      ? open.length === 0
+        ? `Nothing to change: ${tasksOf(tasks.length)} already done`
+        : `Nothing to change: ${tasksOf(open.length)} already have that status${skippedNote(skipped)}`
+      : `Set status on ${tasksOf(changed.length)}${skippedNote(skipped)}`
   return updatePlan(changed, 'status', status, (t) => t.status, message)
 }
 
@@ -60,12 +63,17 @@ export function planStatus(tasks: Task[], status: Exclude<Status, 'done'>): Bulk
 export function planToday(tasks: Task[], today: string): BulkPlan {
   const open = tasks.filter((t) => t.status !== 'done')
   const already = open.filter((t) => t.planned_for === today).length
+  const skipped = tasks.length - open.length
   const changed = open.filter((t) => t.planned_for !== today)
   const message =
     changed.length === 0
-      ? `Nothing to change: ${tasksOf(tasks.length)} already ${open.length === 0 ? 'done' : 'on today'}`
+      ? open.length === 0
+        ? `Nothing to change: ${tasksOf(tasks.length)} already done`
+        : `Nothing to change: ${tasksOf(open.length)} already on today${skippedNote(skipped)}`
       : `Added ${tasksOf(changed.length)} to today` + (already > 0 ? `, ${already} already there` : '')
-  return updatePlan(changed, 'planned_for', today, (t) => t.planned_for, message)
+  const plan = updatePlan(changed, 'planned_for', today, (t) => t.planned_for, message)
+  // Pins go to the server one at a time in click order, like the star (see setPinned).
+  return { ...plan, run: () => todayWrites(plan.run), undo: () => todayWrites(plan.undo) }
 }
 
 export function planDone(tasks: Task[]): BulkPlan {

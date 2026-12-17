@@ -2,6 +2,7 @@
   // The bulk bar: shown in the filter row's place while any Table row is selected. Each action
   // runs on the selected tasks in their current row order. A success clears the selection; a
   // failure keeps it, so the same action can be tried again.
+  import { tick } from 'svelte'
   import { planDelete, planDone, planDue, planStatus, planToday, runPlan, type BulkPlan } from '../lib/bulk'
   import { app } from '../lib/state.svelte'
   import { clearSelection, tablePopover, type TablePopover } from '../lib/tableState.svelte'
@@ -19,7 +20,12 @@
     if (selected.length === 0 || running) return
     running = true
     try {
-      if (await runPlan(plan(selected))) clearSelection()
+      if (await runPlan(plan(selected))) {
+        clearSelection()
+        // The bar unmounts with the selection, taking focus with it: put it on the header box.
+        await tick()
+        document.querySelector<HTMLElement>('[aria-label="Select all visible tasks"]')?.focus()
+      }
     } finally {
       running = false
     }

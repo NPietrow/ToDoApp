@@ -101,6 +101,14 @@
   function focusEditor(node: HTMLInputElement | HTMLSelectElement) {
     node.focus()
     if (node instanceof HTMLInputElement) node.select()
+    else {
+      // The double-click is the user activation, so the list can open straight away.
+      try {
+        node.showPicker?.()
+      } catch {
+        // Not allowed here: the focused select still opens on a keypress.
+      }
+    }
   }
 
   function editorKeys(e: KeyboardEvent, task: Task) {
@@ -218,10 +226,10 @@
                   const v = e.currentTarget.value
                   pick(task, { project_id: v === '' ? null : v }, v === (task.project_id ?? ''))
                 }}>
-                <option value="" selected={project === undefined}>Unsorted</option>
                 {#each activeProjects() as p (p.id)}
                   <option value={p.id} selected={p.id === task.project_id}>{p.name}</option>
                 {/each}
+                <option value="" selected={project === undefined}>Unsorted</option>
               </select>
             {:else if project}
               <span class="pj"><span class="dot" style:background={colourOf(project.colour).accent}></span
