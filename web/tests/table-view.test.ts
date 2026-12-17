@@ -113,7 +113,7 @@ describe('Table view', () => {
     expect(row.getByText('Quick')).toBeInTheDocument()
     expect(row.getByText('Blocked')).toBeInTheDocument()
     expect(rowOf('Loose end').querySelector('.due')).toHaveAttribute('data-due', 'overdue')
-    expect(row.getByRole('img', { name: "On today's list" })).toBeInTheDocument()
+    expect(row.getByRole('button', { name: 'Remove "Loose end" from today' })).toBeInTheDocument()
   })
 
   test('clicking the Due header flips to ▼, and undated rows stay last', async () => {
@@ -320,6 +320,150 @@ describe('Table view', () => {
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(table.selection.ids).toEqual(['a'])
+  })
+
+  describe('editing a cell', () => {
+    const titleCell = (t: string) => rowOf(t).querySelector<HTMLElement>('.c-title')!
+
+    test('double-clicking a title, typing and pressing Enter saves it', async () => {
+      const patch = vi.spyOn(api, 'patchTask').mockResolvedValue(makeTask({ id: 'b', title: 'New' }))
+      await renderApp()
+      await user.dblClick(titleCell('Bravo'))
+      const input = screen.getByRole('textbox', { name: 'Title of "Bravo"' })
+      expect(input).toHaveFocus()
+      await user.keyboard('New{Enter}')
+      expect(patch).toHaveBeenCalledWith('b', { title: 'New' })
+      expect(screen.queryByRole('textbox', { name: /Title of/ })).toBeNull()
+    })
+
+    test('blur saves the title', async () => {
+      const patch = vi.spyOn(api, 'patchTask').mockResolvedValue(makeTask({ id: 'b', title: 'Via blur' }))
+      await renderApp()
+      await user.dblClick(titleCell('Bravo'))
+      await user.keyboard('Via blur')
+      await user.click(document.body)
+      expect(patch).toHaveBeenCalledWith('b', { title: 'Via blur' })
+    })
+
+    test('Esc cancels the edit, calls nothing and keeps the selection', async () => {
+      const patch = vi.spyOn(api, 'patchTask').mockResolvedValue(makeTask({ id: 'b', title: 'x' }))
+      await renderApp()
+      await user.click(box('Alpha'))
+      await user.dblClick(titleCell('Bravo'))
+      await user.keyboard('Changed{Escape}')
+      expect(patch).not.toHaveBeenCalled()
+      expect(screen.queryByRole('textbox', { name: /Title of/ })).toBeNull()
+      expect(titleCell('Bravo')).toHaveTextContent('Bravo')
+      expect(table.selection.ids).toEqual(['a'])
+    })
+
+    test('an empty title is not sent and the cell reverts', async () => {
+      const patch = vi.spyOn(api, 'patchTask').mockResolvedValue(makeTask({ id: 'b', title: 'x' }))
+      await renderApp()
+      await user.dblClick(titleCell('Bravo'))
+      await user.keyboard('{Control>}a{/Control}{Backspace}  {Enter}')
+      expect(patch).not.toHaveBeenCalled()
+      expect(titleCell('Bravo')).toHaveTextContent('Bravo')
+    })
+
+    test('the Project select saves a project, and Unsorted sends null', async () => {
+      const patch = vi.spyOn(api, 'patchTask').mockResolvedValue(makeTask({ id: 'b', title: 'x' }))
+      await renderApp()
+      await user.dblClick(rowOf('Bravo').querySelector<HTMLElement>('.c-project')!)
+      await user.selectOptions(screen.getByRole('combobox', { name: 'Project of "Bravo"' }), 'p2')
+      expect(patch).toHaveBeenCalledWith('b', { project_id: 'p2' })
+      await user.dblClick(rowOf('Bravo').querySelector<HTMLElement>('.c-project')!)
+      await user.selectOptions(screen.getByRole('combobox', { name: 'Project of "Bravo"' }), '')
+      expect(patch).toHaveBeenLastCalledWith('b', { project_id: null })
+    })
+
+    test('the Task type select saves', async () => {
+      const patch = vi.spyOn(api, 'patchTask').mockResolvedValue(makeTask({ id: 'b', title: 'x' }))
+      await renderApp()
+      await user.dblClick(rowOf('Bravo').querySelector<HTMLElement>('.c-type')!)
+      await user.selectOptions(screen.getByRole('combobox', { name: 'Task type of "Bravo"' }), 'urgent')
+      expect(patch).toHaveBeenCalledWith('b', { task_type: 'urgent' })
+    })
+
+    test('Status offers the three open statuses, and is not editable on a done row', async () => {
+      const patch = vi.spyOn(api, 'patchTask').mockResolvedValue(makeTask({ id: 'b', title: 'x' }))
+      await renderApp([
+        makeTask({ id: 'b', title: 'Bravo' }),
+        makeTask({ id: 'd', title: 'Delta', status: 'done', completed_at: '2026-11-13T09:00:00Z' }),
+      ])
+      await user.dblClick(rowOf('Bravo').querySelector<HTMLElement>('.c-status')!)
+      const sel = screen.getByRole('combobox', { name: 'Status of "Bravo"' })
+      expect(within(sel).getAllByRole('option').map((o) => o.textContent)).toEqual([
+        'Not started', 'In progress', 'Blocked',
+      ])
+      await user.selectOptions(sel, 'blocked')
+      expect(patch).toHaveBeenCalledWith('b', { status: 'blocked' })
+
+      table.filters.showCompleted = true
+      await tick()
+      await user.dblClick(rowOf('Delta').querySelector<HTMLElement>('.c-status')!)
+      expect(screen.queryByRole('combobox', { name: /Status of/ })).toBeNull()
+    })
+
+    test('Due opens the date picker, and picking a day saves it', async () => {
+      const patch = vi.spyOn(api, 'patchTask').mockResolvedValue(makeTask({ id: 'b', title: 'x' }))
+      await renderApp()
+      await user.dblClick(rowOf('Bravo').querySelector<HTMLElement>('.c-due')!)
+      await user.click(screen.getByRole('button', { name: '2026-11-18' }))
+      expect(patch).toHaveBeenCalledWith('b', { due_date: '2026-11-18' })
+    })
+
+    test('Esc closes an open date picker first and keeps the selection', async () => {
+      await renderApp()
+      await user.click(box('Alpha'))
+      await user.dblClick(rowOf('Bravo').querySelector<HTMLElement>('.c-due')!)
+      expect(screen.getByRole('grid')).toBeInTheDocument()
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('grid')).toBeNull()
+      expect(table.selection.ids).toEqual(['a'])
+    })
+
+    test('a failed save toasts and the cell reverts', async () => {
+      vi.spyOn(api, 'patchTask').mockRejectedValue(new Error('disk full'))
+      await renderApp()
+      await user.dblClick(titleCell('Bravo'))
+      await user.keyboard('New{Enter}')
+      expect(await screen.findByRole('status')).toHaveTextContent("Couldn't update task: disk full")
+      expect(titleCell('Bravo')).toHaveTextContent('Bravo')
+    })
+
+    test('double-clicking a cell does not change the selection', async () => {
+      await renderApp()
+      await user.click(box('Alpha'))
+      await user.dblClick(titleCell('Bravo'))
+      expect(table.selection.ids).toEqual(['a'])
+      await user.keyboard('{Escape}')
+      await user.dblClick(titleCell('Charlie'))
+      expect(table.selection.ids).toEqual(['a'])
+    })
+  })
+
+  describe('the Today star', () => {
+    test('a click adds the task to today, and a starred task is removed', async () => {
+      const patch = vi.spyOn(api, 'patchTask').mockResolvedValue(makeTask({ id: 'b', title: 'x' }))
+      await renderApp([
+        makeTask({ id: 'b', title: 'Bravo' }),
+        makeTask({ id: 'x', title: 'Xray', planned_for: TODAY }),
+        makeTask({ id: 'd', title: 'Delta', status: 'done', completed_at: '2026-11-13T09:00:00Z' }),
+      ])
+      await user.click(screen.getByRole('button', { name: 'Add "Bravo" to today' }))
+      expect(patch).toHaveBeenCalledWith('b', { planned_for: TODAY })
+      await user.click(screen.getByRole('button', { name: 'Remove "Xray" from today' }))
+      expect(patch).toHaveBeenCalledWith('x', { planned_for: null })
+      expect(screen.queryByRole('button', { name: /"Delta" (to|from) today/ })).toBeNull()
+    })
+
+    test('clicking the star does not select the row', async () => {
+      vi.spyOn(api, 'patchTask').mockResolvedValue(makeTask({ id: 'b', title: 'x' }))
+      await renderApp()
+      await user.click(screen.getByRole('button', { name: 'Add "Bravo" to today' }))
+      expect(table.selection.ids).toEqual([])
+    })
   })
 
   test('nothing in the Table sets overflow or animates', () => {

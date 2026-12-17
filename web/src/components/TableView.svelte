@@ -3,8 +3,9 @@
   // the filter row above it. While any row is selected the bulk bar takes the filter row's place.
   // Esc closes an open popover first, then clears the selection.
   import { untrack } from 'svelte'
+  import { patchTask } from '../lib/api'
   import { colourOf } from '../lib/palette'
-  import { app } from '../lib/state.svelte'
+  import { activeProjects, app, refresh } from '../lib/state.svelte'
   import {
     clickBox,
     clickHeader,
@@ -16,9 +17,12 @@
     type SortKey,
   } from '../lib/table'
   import { clearSelection, table, tablePopover } from '../lib/tableState.svelte'
-  import { STATUS_LABELS, TASK_TYPES, type Task } from '../lib/types'
+  import { setPinned } from '../lib/today'
+  import { showToast } from '../lib/toast.svelte'
+  import { STATUS_LABELS, TASK_TYPES, type Status, type Task, type TaskChanges } from '../lib/types'
   import { ui } from '../lib/ui.svelte'
   import BulkBar from './BulkBar.svelte'
+  import DatePicker from './DatePicker.svelte'
   import DueChip from './DueChip.svelte'
   import TableFilters from './TableFilters.svelte'
 
@@ -60,11 +64,80 @@
     table.selection = clickBox(table.selection, visible, id, e.shiftKey)
   }
 
+  // One cell at a time is in edit mode. A text or select editor saves on Enter, change or blur,
+  // and Esc drops it; the date picker saves when a day is picked.
+  type Col = 'title' | 'project' | 'type' | 'status' | 'due'
+  let editing = $state<{ id: string; col: Col } | null>(null)
+  const OPEN_STATUSES: Exclude<Status, 'done'>[] = ['not_started', 'in_progress', 'blocked']
+
+  function edit(task: Task, col: Col) {
+    if (col === 'status' && task.status === 'done') return
+    editing = { id: task.id, col }
+  }
+  const editingAt = (task: Task, col: Col) => editing?.id === task.id && editing.col === col
+
+  async function save(task: Task, changes: TaskChanges) {
+    editing = null
+    try {
+      await patchTask(task.id, changes)
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err)
+      showToast({ message: `Couldn't update task: ${reason}` })
+      return
+    }
+    await refresh()
+  }
+
+  function saveTitle(task: Task, raw: string) {
+    const title = raw.trim()
+    if (title === '' || title === task.title) {
+      editing = null
+      return
+    }
+    void save(task, { title })
+  }
+
+  /** Focus a new editor; a text input also selects its text. */
+  function focusEditor(node: HTMLInputElement | HTMLSelectElement) {
+    node.focus()
+    if (node instanceof HTMLInputElement) node.select()
+  }
+
+  function editorKeys(e: KeyboardEvent, task: Task) {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      editing = null
+    } else if (e.key === 'Enter' && e.currentTarget instanceof HTMLInputElement) {
+      e.preventDefault()
+      saveTitle(task, e.currentTarget.value)
+    }
+  }
+
+  function onTitleBlur(task: Task, e: FocusEvent) {
+    // Enter or Esc already closed the editor.
+    if (editing?.id !== task.id || editing.col !== 'title') return
+    saveTitle(task, (e.currentTarget as HTMLInputElement).value)
+  }
+
+  function onSelectBlur(task: Task, col: Col) {
+    if (editingAt(task, col)) editing = null
+  }
+
+  function pick(task: Task, changes: TaskChanges, same: boolean) {
+    if (same) editing = null
+    else void save(task, changes)
+  }
+
   const isToday = (t: Task) => t.planned_for === app.today && t.status !== 'done'
 
   function onkeydown(e: KeyboardEvent) {
     if (e.key !== 'Escape' || e.defaultPrevented) return
     if (ui.view !== 'table' || ui.openTaskId || ui.modal || ui.contextMenu) return
+    if (editing) {
+      e.preventDefault()
+      editing = null
+      return
+    }
     const open = tablePopover.open
     if (open) {
       e.preventDefault()
@@ -78,6 +151,7 @@
   }
 
   function onmousedown(e: MouseEvent) {
+    if (editing?.col === 'due' && !(e.target as Element).closest('.edit-pop')) editing = null
     const open = tablePopover.open
     if (!open) return
     const host = document.querySelector(`[data-pop="${open}"]`)
@@ -130,20 +204,74 @@
               onclick={(e) => onBox(e, task.id)}
             ></button>
           </td>
-          <td class="c-title">{task.title}</td>
-          <td class="c-project">
-            {#if project}
+          <td class="c-title" ondblclick={() => edit(task, 'title')}>
+            {#if editingAt(task, 'title')}
+              <input class="ed" type="text" value={task.title} aria-label={`Title of "${task.title}"`}
+                use:focusEditor onkeydown={(e) => editorKeys(e, task)} onblur={(e) => onTitleBlur(task, e)} />
+            {:else}{task.title}{/if}
+          </td>
+          <td class="c-project" ondblclick={() => edit(task, 'project')}>
+            {#if editingAt(task, 'project')}
+              <select class="ed" aria-label={`Project of "${task.title}"`} use:focusEditor
+                onkeydown={(e) => editorKeys(e, task)} onblur={() => onSelectBlur(task, 'project')}
+                onchange={(e) => {
+                  const v = e.currentTarget.value
+                  pick(task, { project_id: v === '' ? null : v }, v === (task.project_id ?? ''))
+                }}>
+                <option value="" selected={project === undefined}>Unsorted</option>
+                {#each activeProjects() as p (p.id)}
+                  <option value={p.id} selected={p.id === task.project_id}>{p.name}</option>
+                {/each}
+              </select>
+            {:else if project}
               <span class="pj"><span class="dot" style:background={colourOf(project.colour).accent}></span
                 >{project.name}</span>
             {:else}<span class="muted">Unsorted</span>{/if}
           </td>
-          <td class="c-type">{TYPE_LABELS.get(task.task_type) ?? ''}</td>
-          <td class="c-status"><span class="st" data-status={task.status}>{STATUS_LABELS[task.status]}</span></td>
-          <td class="c-due">
+          <td class="c-type" ondblclick={() => edit(task, 'type')}>
+            {#if editingAt(task, 'type')}
+              <select class="ed" aria-label={`Task type of "${task.title}"`} use:focusEditor
+                onkeydown={(e) => editorKeys(e, task)} onblur={() => onSelectBlur(task, 'type')}
+                onchange={(e) => {
+                  const v = e.currentTarget.value
+                  pick(task, { task_type: v as Task['task_type'] }, v === task.task_type)
+                }}>
+                {#each TASK_TYPES as t (t.key)}
+                  <option value={t.key} selected={t.key === task.task_type}>{t.label}</option>
+                {/each}
+              </select>
+            {:else}{TYPE_LABELS.get(task.task_type) ?? ''}{/if}
+          </td>
+          <td class="c-status" ondblclick={() => edit(task, 'status')}>
+            {#if editingAt(task, 'status')}
+              <select class="ed" aria-label={`Status of "${task.title}"`} use:focusEditor
+                onkeydown={(e) => editorKeys(e, task)} onblur={() => onSelectBlur(task, 'status')}
+                onchange={(e) => {
+                  const v = e.currentTarget.value as Status
+                  pick(task, { status: v }, v === task.status)
+                }}>
+                {#each OPEN_STATUSES as s (s)}
+                  <option value={s} selected={s === task.status}>{STATUS_LABELS[s]}</option>
+                {/each}
+              </select>
+            {:else}<span class="st" data-status={task.status}>{STATUS_LABELS[task.status]}</span>{/if}
+          </td>
+          <td class="c-due" ondblclick={() => edit(task, 'due')}>
             {#if task.due_date}<DueChip due={task.due_date} done={task.status === 'done'} />{/if}
+            {#if editingAt(task, 'due')}
+              <div class="edit-pop">
+                <DatePicker value={task.due_date} onchange={(day) => void save(task, { due_date: day })} />
+              </div>
+            {/if}
           </td>
           <td class="c-today">
-            {#if isToday(task)}<span class="star" role="img" aria-label="On today's list">★</span>{/if}
+            {#if task.status !== 'done'}
+              {@const on = isToday(task)}
+              <button type="button" class="star" class:on
+                aria-label={on ? `Remove "${task.title}" from today` : `Add "${task.title}" to today`}
+                onclick={() => void setPinned(task, !on, app.today)}>{on ? '★' : '☆'}</button
+              >
+            {/if}
           </td>
           <td class="c-open">
             <button type="button" class="open" data-open-id={task.id} aria-label={`Open "${task.title}"`}
@@ -280,7 +408,43 @@
     color: #aaa;
   }
   .star {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #c4c1ba;
+    font: inherit;
+    cursor: pointer;
+  }
+  .star.on {
     color: #d9a21b;
+  }
+  .star:hover {
+    color: #d9a21b;
+  }
+  .ed {
+    box-sizing: border-box;
+    max-width: 100%;
+    padding: 2px 4px;
+    border: 1px solid #3b6fb6;
+    border-radius: 4px;
+    background: #fff;
+    font: inherit;
+  }
+  input.ed {
+    width: 100%;
+  }
+  .c-due {
+    position: relative;
+  }
+  .edit-pop {
+    position: absolute;
+    top: calc(100% + 2px);
+    left: 0;
+    z-index: 5;
+    padding: 8px;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
   }
   .c-open {
     width: 14px;
