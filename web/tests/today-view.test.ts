@@ -79,7 +79,7 @@ describe('Today view', () => {
     expect(screen.queryByRole('button', { name: 'Collapse all' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Show completed' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Plan today' })).toBeInTheDocument()
-    for (const name of ['Kanban', 'Table', 'Stats']) {
+    for (const name of ['Kanban', 'Stats']) {
       expect(screen.getByRole('button', { name })).toBeDisabled()
     }
     await user.click(screen.getByRole('button', { name: 'Grid' }))

@@ -13,8 +13,9 @@
   const VIEWS: { key: View; label: string }[] = [
     { key: 'grid', label: 'Grid' },
     { key: 'today', label: 'Today' },
+    { key: 'table', label: 'Table' },
   ]
-  const LATER_VIEWS = ['Kanban', 'Table', 'Stats']
+  const LATER_VIEWS = ['Kanban', 'Stats']
 
   let header: HTMLElement
 
