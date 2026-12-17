@@ -270,7 +270,7 @@ test("table: select a project's tasks, mark done, undo", async ({ page, request 
   // Undo from the toast (still showing) after going back to the Table.
   await views(page).getByRole("button", { name: "Table" }).click();
   await Promise.all([
-    page.waitForResponse((r) => r.request().method() === "POST" && /\/api\/tasks\/bulk\//.test(r.url()) && r.ok()),
+    page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/api/tasks/bulk/done") && r.ok()),
     page.getByRole("button", { name: "Undo" }).click(),
   ]);
   await expect(rows).toHaveCount(3);
@@ -289,8 +289,9 @@ test("table: bulk due date sorts first after reload", async ({ page, request }) 
   await views(page).getByRole("button", { name: "Table" }).click();
   await expect(page.locator("tr[data-id]")).toHaveCount(3);
 
-  await page.getByRole("checkbox", { name: 'Select "Due zulu"' }).click();
+  // Date the two later-created tasks and leave the first undated, so order differs from creation.
   await page.getByRole("checkbox", { name: 'Select "Due yankee"' }).click();
+  await page.getByRole("checkbox", { name: 'Select "Due xray"' }).click();
   await expect(page.getByText("2 selected")).toBeVisible();
   await page.getByRole("button", { name: "Set due date" }).click();
   await Promise.all([
@@ -303,9 +304,9 @@ test("table: bulk due date sorts first after reload", async ({ page, request }) 
   await views(page).getByRole("button", { name: "Table" }).click();
   const rows = page.locator("tr[data-id]");
   await expect(rows).toHaveCount(3);
-  await expect(rows.nth(0)).toContainText(/Due (zulu|yankee)/);
-  await expect(rows.nth(1)).toContainText(/Due (zulu|yankee)/);
-  await expect(rows.nth(2)).toContainText("Due xray");
+  await expect(rows.nth(0)).toContainText(/Due (yankee|xray)/);
+  await expect(rows.nth(1)).toContainText(/Due (yankee|xray)/);
+  await expect(rows.nth(2)).toContainText("Due zulu");
   await expect(rows.nth(0).locator(".chip.due")).toBeVisible();
   await expect(rows.nth(1).locator(".chip.due")).toBeVisible();
   await expect(rows.nth(2).locator(".chip.due")).toHaveCount(0);
