@@ -66,9 +66,7 @@ function serveWrites() {
 }
 
 const banner = () => screen.getByRole('region', { name: 'Picking for today' })
-// The Table stays mounted, hidden, with its own copy of each title: look only on the Grid.
-const onGrid = () => within(document.querySelector<HTMLElement>('.grid-view')!)
-const card = (title: string) => onGrid().getByText(title).closest<HTMLElement>('[data-task-id]')!
+const card = (title: string) => screen.getByText(title).closest<HTMLElement>('[data-task-id]')!
 
 beforeEach(() => {
   resetApp()
@@ -107,14 +105,14 @@ describe('Picking mode', () => {
 
   test("clicking a card pins it and doesn't open the pop-up", async () => {
     await renderApp()
-    await user.click(onGrid().getByText('Chase Sam re: sensor access'))
+    await user.click(screen.getByText('Chase Sam re: sensor access'))
     expect(patchTask).toHaveBeenCalledWith('t3', { planned_for: TODAY })
     expect(ui.openTaskId).toBeNull()
   })
 
   test('clicking a picked card unpins it', async () => {
     await renderApp()
-    await user.click(onGrid().getByText('Finish pilot interim report'))
+    await user.click(screen.getByText('Finish pilot interim report'))
     expect(patchTask).toHaveBeenCalledWith('t1', { planned_for: null })
     expect(ui.openTaskId).toBeNull()
   })
@@ -131,7 +129,7 @@ describe('Picking mode', () => {
     await tick()
     expect(del).not.toHaveBeenCalled()
     expect(patchTask).not.toHaveBeenCalled()
-    expect(onGrid().getByText('Chase Sam re: sensor access')).toBeInTheDocument()
+    expect(screen.getByText('Chase Sam re: sensor access')).toBeInTheDocument()
   })
 
   test('tick box still ticks in picking mode', async () => {
@@ -165,7 +163,7 @@ describe('Picking mode', () => {
 
   test('drag, + add and the context menu are off', async () => {
     await renderApp()
-    const cards = document.querySelectorAll('.grid-view [data-task-id]')
+    const cards = document.querySelectorAll('[data-task-id]')
     expect(cards.length).toBeGreaterThan(0)
     expect(document.querySelectorAll('[data-task-id][draggable="true"]')).toHaveLength(0)
     expect(screen.queryByRole('button', { name: '+ add' })).toBeNull()
@@ -246,7 +244,7 @@ describe('Picking mode', () => {
   test('a pick that is ticked done no longer counts, and leaving does not log', async () => {
     const setDone = serveWrites()
     await renderApp({ tasks: unpinned() })
-    await user.click(onGrid().getByText('Chase Sam re: sensor access'))
+    await user.click(screen.getByText('Chase Sam re: sensor access'))
     await waitFor(() => expect(banner().textContent?.replace(/\s+/g, ' ')).toContain(BANNER(1)))
     await user.click(screen.getByRole('checkbox', { name: 'Chase Sam re: sensor access' }))
     expect(setDone).toHaveBeenCalledWith('t3', true)
@@ -270,7 +268,7 @@ describe('Picking mode', () => {
         }),
     )
     await renderApp({ tasks: unpinned() })
-    await user.click(onGrid().getByText('Chase Sam re: sensor access'))
+    await user.click(screen.getByText('Chase Sam re: sensor access'))
     await waitFor(() => expect(patchTask).toHaveBeenCalledWith('t3', { planned_for: TODAY }))
     await user.click(screen.getByRole('button', { name: 'Done planning' }))
     expect(ui.view).toBe('today')
@@ -302,14 +300,14 @@ describe('Picking mode', () => {
     // No dragend: the browser dropped it (for example, the drag left the window).
     ui.picking = true
     await tick()
-    await user.click(onGrid().getByText('Chase Sam re: sensor access'))
+    await user.click(screen.getByText('Chase Sam re: sensor access'))
     expect(patchTask).toHaveBeenCalledWith('t3', { planned_for: TODAY })
   })
 
   test('a drag that never ended does not swallow the next open click', async () => {
     await renderApp({ tasks: unpinned(), picking: false })
     await fireEvent.dragStart(card('Chase Sam re: sensor access'))
-    await user.click(onGrid().getByText('Chase Sam re: sensor access'))
+    await user.click(screen.getByText('Chase Sam re: sensor access'))
     expect(ui.openTaskId).toBe('t3')
   })
 

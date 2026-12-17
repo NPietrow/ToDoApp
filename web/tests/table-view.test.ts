@@ -304,8 +304,12 @@ describe('Table view', () => {
 
     await user.click(box('Alpha'))
     await user.click(screen.getByRole('button', { name: 'Grid' }))
+    // Mounted only while showing; the selection lives on in module state.
+    expect(document.querySelector('.tt')).toBeNull()
     await user.keyboard('{Escape}')
     expect(table.selection.ids).toEqual(['a'])
+    await user.click(screen.getByRole('button', { name: 'Table' }))
+    expect(within(bar()).getByText('1 selected')).toBeInTheDocument()
   })
 
   test('Esc with the task pop-up open leaves the selection alone', async () => {

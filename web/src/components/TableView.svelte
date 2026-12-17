@@ -146,7 +146,7 @@
             {#if isToday(task)}<span class="star" role="img" aria-label="On today's list">★</span>{/if}
           </td>
           <td class="c-open">
-            <button type="button" class="open" data-task-id={task.id} aria-label={`Open "${task.title}"`}
+            <button type="button" class="open" data-open-id={task.id} aria-label={`Open "${task.title}"`}
               title="Open" onclick={() => (ui.openTaskId = task.id)}>↗</button
             >
           </td>

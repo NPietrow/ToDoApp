@@ -29,16 +29,14 @@
   })
 
   let gridView: HTMLElement | undefined = $state()
-  let tableView: HTMLElement | undefined = $state()
 
   // A Grid control that had focus as the Grid was hidden (Escape out of picking, say) must not
   // keep it: keys pressed afterwards would still reach the hidden card. Browsers usually drop
-  // that focus themselves, but not always at once. The same goes for the hidden Table.
+  // that focus themselves, but not always at once.
   $effect(() => {
+    if (ui.view === 'grid' || !gridView) return
     const at = document.activeElement
-    if (!(at instanceof HTMLElement)) return
-    if (ui.view !== 'grid' && gridView?.contains(at)) at.blur()
-    if (ui.view !== 'table' && tableView?.contains(at)) at.blur()
+    if (at instanceof HTMLElement && gridView.contains(at)) at.blur()
   })
 
   $effect(() => {
@@ -59,9 +57,9 @@
       <!-- The Grid stays mounted under Today, only hidden, so half-typed "+ add" text survives a
            trip there. Hidden means not shown, not focusable and not announced. -->
       <div class="grid-view" hidden={ui.view !== 'grid'} bind:this={gridView}><Grid /></div>
-      <!-- The Table stays mounted too, for the same reason. -->
-      <div class="table-view" hidden={ui.view !== 'table'} bind:this={tableView}><TableView /></div>
       {#if ui.view === 'today'}<TodayView />{/if}
+      <!-- Mounted only while showing: its sort, filters and selection live in module state. -->
+      {#if ui.view === 'table'}<TableView />{/if}
     </div>
     {#if ui.openTaskId}{#key ui.openTaskId}<TaskModal />{/key}{/if}
     {#if ui.modal === 'paste'}<PasteTasksModal />

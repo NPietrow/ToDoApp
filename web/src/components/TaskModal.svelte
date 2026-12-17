@@ -191,11 +191,13 @@
   }
 
   // The Grid stays mounted, hidden, under Today, so the task may be on the page twice: pick the
-  // copy on the view that is showing.
+  // copy on the view that is showing. On the Table, focus goes back to the row's ↗ button.
   const returnFocus = () =>
-    [...document.querySelectorAll<HTMLElement>(`[data-task-id="${CSS.escape(id)}"]`)].find(
-      (el) => !el.closest('[hidden]'),
-    ) ?? null
+    [
+      ...document.querySelectorAll<HTMLElement>(
+        `[data-task-id="${CSS.escape(id)}"], [data-open-id="${CSS.escape(id)}"]`,
+      ),
+    ].find((el) => !el.closest('[hidden]')) ?? null
 </script>
 
 <svelte:window onpagehide={() => flush(true)} />
