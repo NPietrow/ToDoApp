@@ -2,13 +2,13 @@
   // Open tasks with no project or an unknown one, each with a project picker. A closed project's
   // open tasks aren't listed: they stay hidden until it is reopened (Settings shows the count).
   import { patchTask } from '../lib/api'
-  import { app, refresh, unsortedTasks } from '../lib/state.svelte'
+  import { activeProjects, app, refresh, unsortedTasks } from '../lib/state.svelte'
   import { showToast } from '../lib/toast.svelte'
   import Modal from './Modal.svelte'
 
   const tasks = $derived(unsortedTasks())
   const projects = $derived(
-    app.projects.filter((p) => p.status === 'active').sort((a, b) => a.position - b.position),
+    activeProjects(),
   )
 
   async function assign(id: string, projectId: string) {

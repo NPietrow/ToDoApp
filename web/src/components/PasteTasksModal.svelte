@@ -6,7 +6,7 @@
   import { buildAiPrompt, buildExample } from '../lib/aiPrompt'
   import { importIntake, previewIntake } from '../lib/api'
   import { plainPaste } from '../lib/paste'
-  import { app, refresh } from '../lib/state.svelte'
+  import { activeProjects, app, refresh } from '../lib/state.svelte'
   import { showToast } from '../lib/toast.svelte'
   import { TASK_TYPES, type PreviewResult } from '../lib/types'
   import { ui } from '../lib/ui.svelte'
@@ -23,10 +23,8 @@
   let timer: ReturnType<typeof setTimeout> | undefined
   let seq = 0
 
-  const activeProjects = $derived(
-    app.projects.filter((p) => p.status === 'active').sort((a, b) => a.position - b.position),
-  )
-  const example = $derived(buildExample(activeProjects[0]?.name, app.today))
+  const projects = $derived(activeProjects())
+  const example = $derived(buildExample(projects[0]?.name, app.today))
   let copied = $state(false)
   let promptToCopy = $state<string | null>(null) // shown for copying by hand if the clipboard refuses
   const noTasks = $derived(previewError !== null && /no tasks found/i.test(previewError))
@@ -83,7 +81,7 @@
   }
 
   async function copyPrompt() {
-    const prompt = buildAiPrompt(activeProjects.map((p) => p.name))
+    const prompt = buildAiPrompt(projects.map((p) => p.name))
     try {
       await navigator.clipboard.writeText(prompt)
       copied = true

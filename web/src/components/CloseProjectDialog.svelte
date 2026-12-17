@@ -3,7 +3,7 @@
   // project first, or close anyway (they stay on the closed project, never marked done).
   import { closeProject } from '../lib/api'
   import { dialogFocus } from '../lib/dialog'
-  import { app, refresh } from '../lib/state.svelte'
+  import { activeProjects, app, refresh } from '../lib/state.svelte'
 
   let { projectId, onClose }: { projectId: string; onClose: () => void } = $props()
 
@@ -12,9 +12,7 @@
     app.tasks.filter((t) => t.project_id === projectId && t.status !== 'done').length,
   )
   const targets = $derived(
-    app.projects
-      .filter((p) => p.status === 'active' && p.id !== projectId)
-      .sort((a, b) => a.position - b.position),
+    activeProjects().filter((p) => p.id !== projectId),
   )
 
   const returnFocus = () =>

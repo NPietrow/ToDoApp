@@ -5,7 +5,7 @@
   import { dropIndex, TODAY_DRAG } from '../lib/dnd'
   import { taskMenuItems } from '../lib/menus'
   import { startPicking } from '../lib/picking'
-  import { app } from '../lib/state.svelte'
+  import { activeProjects, app } from '../lib/state.svelte'
   import { applyOrder, doneToday, longDate, moveInList, todayTasks } from '../lib/today'
   import { ui } from '../lib/ui.svelte'
   import ContextMenu from './ContextMenu.svelte'
@@ -75,7 +75,7 @@
     const task = app.tasks.find((t) => t.id === cm.id)
     if (!task) return null
     return taskMenuItems(task, {
-      projects: app.projects.filter((p) => p.status === 'active').sort((a, b) => a.position - b.position),
+      projects: activeProjects(),
       tasks: app.tasks,
       today: app.today,
       openTask: (id) => (ui.openTaskId = id),

@@ -1,6 +1,10 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import {
   ApiError,
+  bulkDelete,
+  bulkDone,
+  bulkRestore,
+  bulkUpdate,
   closeProject,
   createProject,
   deleteTask,
@@ -108,4 +112,27 @@ test('keepalive is passed through, with the same method, credentials and content
   f.mockImplementation(async () => new Response('{}', { status: 200 }))
   await patchTask('t1', { title: 'x' }, { keepalive: true })
   expect(f.mock.calls[2][1]).toMatchObject({ method: 'PATCH', keepalive: true })
+})
+
+test('bulk calls POST the right path and body', async () => {
+  const f = vi.fn(async (_p: RequestInfo | URL, _i?: RequestInit) => new Response('[]', { status: 200 }))
+  globalThis.fetch = f
+  await expect(bulkUpdate([{ id: 'a', changes: { due_date: '2026-12-25' } }])).resolves.toEqual([])
+  await bulkDone(['a', 'b'], true)
+  await bulkRestore(['a'])
+  const calls = f.mock.calls.map(([path, init]) => [path, init!.method, init!.body])
+  expect(calls).toEqual([
+    ['/api/tasks/bulk/update', 'POST', '{"items":[{"id":"a","changes":{"due_date":"2026-12-25"}}]}'],
+    ['/api/tasks/bulk/done', 'POST', '{"ids":["a","b"],"done":true}'],
+    ['/api/tasks/bulk/restore', 'POST', '{"ids":["a"]}'],
+  ])
+})
+
+test('bulkDelete POSTs ids and resolves on 204', async () => {
+  const f = vi.fn(async (_p: RequestInfo | URL, _i?: RequestInit) => new Response(null, { status: 204 }))
+  globalThis.fetch = f
+  await expect(bulkDelete(['a', 'b'])).resolves.toBeUndefined()
+  expect(f.mock.calls[0][0]).toBe('/api/tasks/bulk/delete')
+  expect(f.mock.calls[0][1]!.method).toBe('POST')
+  expect(f.mock.calls[0][1]!.body).toBe('{"ids":["a","b"]}')
 })

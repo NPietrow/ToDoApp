@@ -50,6 +50,12 @@ export type TaskChanges = Partial<
   >
 >
 
+/** One row of a bulk update: the task and the fields to change on it. */
+export interface BulkUpdateItem {
+  id: string
+  changes: TaskChanges
+}
+
 export interface Project {
   id: string
   name: string

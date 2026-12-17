@@ -1,5 +1,5 @@
 export type Modal = 'paste' | 'settings' | 'unsorted' | 'problems'
-export type View = 'grid' | 'today'
+export type View = 'grid' | 'today' | 'table'
 
 export interface ContextMenu {
   x: number

@@ -4,7 +4,7 @@
   import { toggleRow } from '../lib/collapse'
   import { colourOf } from '../lib/palette'
   import { closeProjectNow, projectMenuItems, taskMenuItems } from '../lib/menus'
-  import { app } from '../lib/state.svelte'
+  import { activeProjects, app } from '../lib/state.svelte'
   import { TASK_TYPES, type Project, type RowKey } from '../lib/types'
   import { ui } from '../lib/ui.svelte'
   import CloseProjectDialog from './CloseProjectDialog.svelte'
@@ -16,7 +16,7 @@
   import ProjectNameDialog from './ProjectNameDialog.svelte'
 
   const projects = $derived(
-    app.projects.filter((p) => p.status === 'active').sort((a, b) => a.position - b.position),
+    activeProjects(),
   )
   // Ids in collapsed_projects that aren't active projects collapse nothing.
   const collapsedIds = $derived(new Set(app.settings.collapsed_projects))

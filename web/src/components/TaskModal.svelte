@@ -9,7 +9,7 @@
   import { deleteWithUndo } from '../lib/menus'
   import { colourOf } from '../lib/palette'
   import { plainPaste } from '../lib/paste'
-  import { app, refresh } from '../lib/state.svelte'
+  import { activeProjects, app, refresh } from '../lib/state.svelte'
   import { continueBullet, linkify } from '../lib/text'
   import { showToast } from '../lib/toast.svelte'
   import { setPinned } from '../lib/today'
@@ -23,7 +23,7 @@
   const id = ui.openTaskId as string
   const task = $derived(app.tasks.find((t) => t.id === id))
   const projects = $derived(
-    app.projects.filter((p) => p.status === 'active').sort((a, b) => a.position - b.position),
+    activeProjects(),
   )
   const project = $derived(app.projects.find((p) => p.id === task?.project_id))
   const accent = $derived(colourOf(project?.colour).accent)
