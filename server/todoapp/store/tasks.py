@@ -333,13 +333,11 @@ class TaskRepository:
         self._write(task)
         return task
 
-    def update(self, id: str, changes: TaskChanges) -> Task:
-        self._ensure_loaded()
-        old = self.get(id)
+    def _merged(self, old: Task, changes: TaskChanges, now: datetime) -> Task:
+        """Apply changes to old and validate, without ordering or writing."""
         data = old.model_dump()
         for name in changes.model_fields_set:
             data[name] = getattr(changes, name)
-        now = utcnow()
         data["updated_at"] = now
 
         if "status" in changes.model_fields_set and changes.status is not None:
@@ -353,6 +351,18 @@ class TaskRepository:
         task = Task.model_validate(data)  # applies the title rules; raises ValueError
         if (task.project_id, task.task_type) != (old.project_id, old.task_type):
             self._check_project_id(task.project_id)
+        return task
+
+    def check_update(self, id: str, changes: TaskChanges) -> None:
+        """Raise exactly as update would, writing nothing."""
+        self._ensure_loaded()
+        self._merged(self.get(id), changes, utcnow())
+
+    def update(self, id: str, changes: TaskChanges) -> Task:
+        self._ensure_loaded()
+        old = self.get(id)
+        task = self._merged(old, changes, utcnow())
+        if (task.project_id, task.task_type) != (old.project_id, old.task_type):
             task = task.model_copy(update={"order": self._next_order(task.project_id, task.task_type, exclude=id)})
         if "planned_for" in changes.model_fields_set and task.planned_for != old.planned_for:
             order = None if task.planned_for is None else self._next_today_order(task.planned_for, exclude=id)
@@ -405,13 +415,15 @@ class TaskRepository:
             out.append(t)
         return out
 
-    def delete(self, id: str) -> None:
+    def check_delete(self, id: str) -> None:
+        """Raise TaskNotFound when delete would, writing nothing."""
         self._ensure_loaded()
-        if not is_uuid(id):
+        if not is_uuid(id) or not self._path(id).is_file():
             raise TaskNotFound(id)
+
+    def delete(self, id: str) -> None:
+        self.check_delete(id)
         path = self._path(id)
-        if not path.is_file():
-            raise TaskNotFound(id)
         self._trash_dir.mkdir(parents=True, exist_ok=True)
         dest = self._trash_dir / path.name
         if dest.exists():  # never overwrite an earlier trashed copy
@@ -425,7 +437,11 @@ class TaskRepository:
         os.replace(path, dest)
         self._tasks.pop(id, None)
 
-    def restore(self, id: str) -> Task:
+    def check_restore(self, id: str) -> None:
+        """Raise exactly as restore would, writing nothing."""
+        self._restorable(id)
+
+    def _restorable(self, id: str) -> Task:
         self._ensure_loaded()
         if not is_uuid(id):
             raise TaskNotFound(id)
@@ -440,6 +456,11 @@ class TaskRepository:
             raise ValueError(f"trashed task is unreadable: {e}") from e
         if task is None or task.id != id:
             raise ValueError("trashed task is not a valid task file")
+        return task
+
+    def restore(self, id: str) -> Task:
+        task = self._restorable(id)
+        src = self._trash_dir / f"{id}.json"
         self._tasks_dir.mkdir(parents=True, exist_ok=True)
         os.replace(src, self._path(id))
         self._tasks[id] = task

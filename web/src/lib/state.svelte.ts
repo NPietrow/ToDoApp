@@ -1,6 +1,6 @@
 import { eventsUrl, getState, serverAnswers } from './api'
 import { localToday } from './dates'
-import type { AppState, Task } from './types'
+import type { AppState, Project, Task } from './types'
 
 export const app: AppState & {
   today: string
@@ -30,6 +30,11 @@ export const app: AppState & {
   /** The server has gone (tray Quit with this window left open, or a crash). */
   serverStopped: false,
 })
+
+/** Active projects, in board order. Returns a fresh array, so callers may sort or filter it further. */
+export function activeProjects(): Project[] {
+  return app.projects.filter((p) => p.status === 'active').sort((a, b) => a.position - b.position)
+}
 
 /**
  * Open tasks with no project, or with a project id nobody knows (deleted, or a hand edit).

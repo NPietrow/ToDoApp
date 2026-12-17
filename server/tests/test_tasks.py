@@ -457,3 +457,37 @@ def test_reorder_today_breaks_ties_like_the_client(tmp_path):
     earlier = _pin_unordered(r, "earlier", datetime(2026, 11, 1, 9, 0, tzinfo=UTC))
     out = r.reorder_today(D, [a.id])
     assert [t.id for t in out] == [a.id, earlier.id, later.id]
+
+
+def test_check_update_accepts_what_update_accepts_and_writes_nothing(tmp_path):
+    repo = TaskRepository(tmp_path)
+    t = repo.create("A", None)
+    before = sorted(p.read_bytes() for p in (tmp_path / "tasks").glob("*.json"))
+    repo.check_update(t.id, TaskChanges(title="B", due_date=date(2026, 12, 9)))
+    assert sorted(p.read_bytes() for p in (tmp_path / "tasks").glob("*.json")) == before
+    assert repo.get(t.id).title == "A"
+
+
+def test_check_update_rejects_like_update(tmp_path):
+    repo = TaskRepository(tmp_path)
+    t = repo.create("A", None)
+    with pytest.raises(ValueError):
+        repo.check_update(t.id, TaskChanges.model_validate({"title": "   "}))
+    with pytest.raises(ValueError):
+        repo.check_update(t.id, TaskChanges(project_id="not-a-uuid"))
+    with pytest.raises(TaskNotFound):
+        repo.check_update(new_id(), TaskChanges(title="x"))
+
+
+def test_check_delete_and_check_restore(tmp_path):
+    repo = TaskRepository(tmp_path)
+    t = repo.create("A", None)
+    repo.check_delete(t.id)
+    with pytest.raises(TaskNotFound):
+        repo.check_restore(t.id)  # not in the trash
+    repo.delete(t.id)
+    with pytest.raises(TaskNotFound):
+        repo.check_delete(t.id)
+    repo.check_restore(t.id)
+    with pytest.raises(TaskNotFound):
+        repo.check_delete(new_id())

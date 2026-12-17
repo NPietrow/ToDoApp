@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import * as api from '../src/lib/api'
 import { ApiError } from '../src/lib/api'
-import { app, connectEvents, refresh, startDayWatch } from '../src/lib/state.svelte'
+import { activeProjects, app, connectEvents, refresh, startDayWatch } from '../src/lib/state.svelte'
 import { clearToast, showToast, toast } from '../src/lib/toast.svelte'
 import type { AppState } from '../src/lib/types'
 
@@ -244,4 +244,13 @@ describe('server stopped (tray Quit with the window left open)', () => {
     await Promise.resolve()
     expect(app.serverStopped).toBe(false)
   })
+})
+
+test('activeProjects drops closed projects and sorts by position', () => {
+  const mk = (id: string, position: number, status: 'active' | 'closed') =>
+    ({ id, name: id, colour: '#000', position, status, created_at: '' }) as AppState['projects'][number]
+  app.projects = [mk('c', 3, 'active'), mk('x', 0, 'closed'), mk('a', 1, 'active'), mk('b', 2, 'active')]
+  expect(activeProjects().map((p) => p.id)).toEqual(['a', 'b', 'c'])
+  expect(app.projects.map((p) => p.id)).toEqual(['c', 'x', 'a', 'b'])
+  app.projects = []
 })

@@ -1,5 +1,6 @@
 import type {
   AppState,
+  BulkUpdateItem,
   ImportResult,
   PreviewResult,
   Project,
@@ -101,6 +102,17 @@ export const logPlanning = (date: string) => request<{ dates: string[] }>('POST'
 export const deleteTask = (id: string) => request<void>('DELETE', `/api/tasks/${enc(id)}`)
 
 export const restoreTask = (id: string) => request<Task>('POST', `/api/tasks/${enc(id)}/restore`)
+
+/** Apply each item's changes in one request. Resolves to the updated tasks, in request order. */
+export const bulkUpdate = (items: BulkUpdateItem[]) =>
+  request<Task[]>('POST', '/api/tasks/bulk/update', { items })
+
+export const bulkDone = (ids: string[], done: boolean) =>
+  request<Task[]>('POST', '/api/tasks/bulk/done', { ids, done })
+
+export const bulkDelete = (ids: string[]) => request<void>('POST', '/api/tasks/bulk/delete', { ids })
+
+export const bulkRestore = (ids: string[]) => request<Task[]>('POST', '/api/tasks/bulk/restore', { ids })
 
 export const emptyTrash = () => request<{ removed: number }>('POST', '/api/trash/empty')
 

@@ -5,6 +5,7 @@
   import PickingBanner from './components/PickingBanner.svelte'
   import ProblemsList from './components/ProblemsList.svelte'
   import SettingsModal from './components/SettingsModal.svelte'
+  import TableView from './components/TableView.svelte'
   import Toast from './components/Toast.svelte'
   import TaskModal from './components/TaskModal.svelte'
   import TodayView from './components/TodayView.svelte'
@@ -57,6 +58,8 @@
            trip there. Hidden means not shown, not focusable and not announced. -->
       <div class="grid-view" hidden={ui.view !== 'grid'} bind:this={gridView}><Grid /></div>
       {#if ui.view === 'today'}<TodayView />{/if}
+      <!-- Mounted only while showing: its sort, filters and selection live in module state. -->
+      {#if ui.view === 'table'}<TableView />{/if}
     </div>
     {#if ui.openTaskId}{#key ui.openTaskId}<TaskModal />{/key}{/if}
     {#if ui.modal === 'paste'}<PasteTasksModal />

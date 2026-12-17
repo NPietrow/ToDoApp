@@ -5,7 +5,7 @@
   import { patchSettings } from '../lib/api'
   import { collapseAll, expandAll } from '../lib/collapse'
   import { endPicking, startPicking } from '../lib/picking'
-  import { app, unsortedTasks } from '../lib/state.svelte'
+  import { activeProjects, app, unsortedTasks } from '../lib/state.svelte'
   import { tidyNow } from '../lib/tidy'
   import { showToast } from '../lib/toast.svelte'
   import { ui, type Modal, type View } from '../lib/ui.svelte'
@@ -13,8 +13,9 @@
   const VIEWS: { key: View; label: string }[] = [
     { key: 'grid', label: 'Grid' },
     { key: 'today', label: 'Today' },
+    { key: 'table', label: 'Table' },
   ]
-  const LATER_VIEWS = ['Kanban', 'Table', 'Stats']
+  const LATER_VIEWS = ['Kanban', 'Stats']
 
   let header: HTMLElement
 
@@ -101,12 +102,7 @@
         type="button"
         class="btn"
         onclick={() =>
-          collapseAll(
-            app.projects
-              .filter((p) => p.status === 'active')
-              .sort((a, b) => a.position - b.position)
-              .map((p) => p.id),
-          )}
+          collapseAll(activeProjects().map((p) => p.id))}
         >Collapse all</button
       >
       <button type="button" class="btn" title="Fold today's done tasks to the bottom of each cell"
