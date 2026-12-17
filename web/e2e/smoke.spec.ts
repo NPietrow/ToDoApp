@@ -231,3 +231,82 @@ test("tidy folds done tasks, and a later tick stays in place", async ({ page, re
   await expect(fullCards.filter({ hasText: "Tidy alpha" })).toHaveCount(1);
   await expect(fullCards).toHaveCount(2);
 });
+
+const views = (page: Page) => page.getByRole("navigation", { name: "Views" });
+
+test("table: select a project's tasks, mark done, undo", async ({ page, request }) => {
+  const p = await makeProject(request, "Bulk Done Project");
+  const other = await makeProject(request, "Bulk Other Project");
+  const titles = ["Bulk done alpha", "Bulk done bravo", "Bulk done charlie"];
+  for (const title of titles) await makeTask(request, title, p.id, "quick");
+  await makeTask(request, "Bulk untouched", other.id, "quick");
+
+  await page.goto("/");
+  await views(page).getByRole("button", { name: "Table" }).click();
+  const rows = page.locator("tr[data-id]");
+  await expect(rows).toHaveCount(4);
+
+  // Show only this project: untick the other one in the Projects checklist.
+  await page.getByRole("button", { name: /^Projects/ }).click();
+  await page.getByRole("group", { name: "Projects" }).getByLabel("Bulk Other Project").uncheck();
+  await page.keyboard.press("Escape");
+  await expect(rows).toHaveCount(3);
+
+  await page.getByRole("checkbox", { name: "Select all visible tasks" }).click();
+  await expect(page.getByText("3 selected")).toBeVisible();
+  await Promise.all([
+    page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/api/tasks/bulk/done") && r.ok()),
+    page.getByRole("button", { name: "Mark done" }).click(),
+  ]);
+  await expect(page.getByText("Marked 3 tasks done")).toBeVisible();
+  await expect(rows).toHaveCount(0);
+
+  // On the Grid the three show struck through (done).
+  await views(page).getByRole("button", { name: "Grid" }).click();
+  const cards = page.locator("[data-task-id]").filter({ hasText: /Bulk done/ });
+  await expect(cards).toHaveCount(3);
+  for (let i = 0; i < 3; i++) await expect(cards.nth(i)).toHaveClass(/done/);
+
+  // Undo from the toast (still showing) after going back to the Table.
+  await views(page).getByRole("button", { name: "Table" }).click();
+  await Promise.all([
+    page.waitForResponse((r) => r.request().method() === "POST" && /\/api\/tasks\/bulk\//.test(r.url()) && r.ok()),
+    page.getByRole("button", { name: "Undo" }).click(),
+  ]);
+  await expect(rows).toHaveCount(3);
+  for (const title of titles) await expect(page.getByRole("checkbox", { name: `Select "${title}"` })).toBeVisible();
+
+  await views(page).getByRole("button", { name: "Grid" }).click();
+  await expect(cards).toHaveCount(3);
+  for (let i = 0; i < 3; i++) await expect(cards.nth(i)).not.toHaveClass(/done/);
+});
+
+test("table: bulk due date sorts first after reload", async ({ page, request }) => {
+  const p = await makeProject(request, "Bulk Due Project");
+  for (const title of ["Due zulu", "Due yankee", "Due xray"]) await makeTask(request, title, p.id, "quick");
+
+  await page.goto("/");
+  await views(page).getByRole("button", { name: "Table" }).click();
+  await expect(page.locator("tr[data-id]")).toHaveCount(3);
+
+  await page.getByRole("checkbox", { name: 'Select "Due zulu"' }).click();
+  await page.getByRole("checkbox", { name: 'Select "Due yankee"' }).click();
+  await expect(page.getByText("2 selected")).toBeVisible();
+  await page.getByRole("button", { name: "Set due date" }).click();
+  await Promise.all([
+    page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/api/tasks/bulk/update") && r.ok()),
+    page.getByRole("button", { name: "Tomorrow", exact: true }).click(),
+  ]);
+  await expect(page.getByText("Set due date on 2 tasks")).toBeVisible();
+
+  await page.reload();
+  await views(page).getByRole("button", { name: "Table" }).click();
+  const rows = page.locator("tr[data-id]");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText(/Due (zulu|yankee)/);
+  await expect(rows.nth(1)).toContainText(/Due (zulu|yankee)/);
+  await expect(rows.nth(2)).toContainText("Due xray");
+  await expect(rows.nth(0).locator(".chip.due")).toBeVisible();
+  await expect(rows.nth(1).locator(".chip.due")).toBeVisible();
+  await expect(rows.nth(2).locator(".chip.due")).toHaveCount(0);
+});
