@@ -289,8 +289,9 @@ test("table: bulk due date sorts first after reload", async ({ page, request }) 
   await views(page).getByRole("button", { name: "Table" }).click();
   await expect(page.locator("tr[data-id]")).toHaveCount(3);
 
-  // Date the two later-created tasks and leave the first undated, so order differs from creation.
-  await page.getByRole("checkbox", { name: 'Select "Due yankee"' }).click();
+  // Date zulu and xray and leave yankee undated: yankee is second in both creation order
+  // (zulu, yankee, xray) and alphabetical order, so only dated-first puts it last.
+  await page.getByRole("checkbox", { name: 'Select "Due zulu"' }).click();
   await page.getByRole("checkbox", { name: 'Select "Due xray"' }).click();
   await expect(page.getByText("2 selected")).toBeVisible();
   await page.getByRole("button", { name: "Set due date" }).click();
@@ -304,9 +305,9 @@ test("table: bulk due date sorts first after reload", async ({ page, request }) 
   await views(page).getByRole("button", { name: "Table" }).click();
   const rows = page.locator("tr[data-id]");
   await expect(rows).toHaveCount(3);
-  await expect(rows.nth(0)).toContainText(/Due (yankee|xray)/);
-  await expect(rows.nth(1)).toContainText(/Due (yankee|xray)/);
-  await expect(rows.nth(2)).toContainText("Due zulu");
+  await expect(rows.nth(0)).toContainText(/Due (zulu|xray)/);
+  await expect(rows.nth(1)).toContainText(/Due (zulu|xray)/);
+  await expect(rows.nth(2)).toContainText("Due yankee");
   await expect(rows.nth(0).locator(".chip.due")).toBeVisible();
   await expect(rows.nth(1).locator(".chip.due")).toBeVisible();
   await expect(rows.nth(2).locator(".chip.due")).toHaveCount(0);
